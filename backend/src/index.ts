@@ -3,6 +3,8 @@ import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 
 import prismaPlugin from "./plugins/prisma";
+import jwtPlugin from "./plugins/jwt";
+import authRoutes from "./routes/auth";
 import projectRoutes from "./routes/projects";
 import taskRoutes from "./routes/tasks";
 
@@ -12,12 +14,14 @@ async function start() {
   await app.register(cors);
   await app.register(helmet);
   await app.register(prismaPlugin);
+  await app.register(jwtPlugin);
 
   app.get("/", async () => ({ msg: "JIRA-lite backend running 🚀" }));
 
+  app.register(authRoutes, { prefix: "/auth" });
   app.register(projectRoutes, { prefix: "/projects" });
   app.register(taskRoutes, { prefix: "/tasks" });
 
-  await app.listen({ port: 3000, host: "0.0.0.0" });
+  await app.listen({ port: Number(process.env.PORT) || 3000, host: "0.0.0.0" });
 }
 start().catch((e) => { app.log.error(e); process.exit(1); });
