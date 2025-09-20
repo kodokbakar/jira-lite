@@ -1,3 +1,4 @@
+// src/routes/auth.ts
 import { FastifyInstance } from "fastify";
 import { z } from "zod";
 import bcrypt from "bcrypt";
@@ -14,6 +15,21 @@ const LoginSchema = z.object({
 });
 
 export default async function authRoutes(fastify: FastifyInstance) {
+  // Authentication preHandler
+  const authenticate = async (req: any, reply: any) => {
+    try {
+      const token = req.headers.authorization?.replace('Bearer ', '');
+      if (!token) {
+        return reply.code(401).send({ error: 'No token provided' });
+      }
+      
+      const decoded = fastify.jwt.verify(token);
+      req.user = decoded;
+    } catch (err) {
+      return reply.code(401).send({ error: 'Invalid token' });
+    }
+  };
+
   // REGISTER
   fastify.post("/register", async (req, reply) => {
     const parse = RegisterSchema.safeParse(req.body);
@@ -58,7 +74,7 @@ export default async function authRoutes(fastify: FastifyInstance) {
   });
 
   // PROFIL SINGKAT (contoh endpoint protected)
-  fastify.get("/me", { preHandler: [fastify.authenticate] }, async (req: any) => {
+  fastify.get("/me", { preHandler: [authenticate] }, async (req: any) => {
     const { userId } = req.user;
     const me = await fastify.prisma.user.findUnique({
       where: { id: userId },
