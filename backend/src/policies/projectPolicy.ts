@@ -24,6 +24,6 @@ export async function requireProjectRole(
     return reply.code(403).send({ error: `Forbidden (requires ${minRole})` });
   }
 
-  // lolos
+  
   return membership.role as Role;
 }
