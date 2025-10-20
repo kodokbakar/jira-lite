@@ -30,6 +30,7 @@
     "nodemon": "^3.1.10",
     "pino": "^9.10.0",
     "prisma": "^6.16.2",
+    "xss": "^1.0.15",
     "zod": "^4.1.9"
   },
   "devDependencies": {
