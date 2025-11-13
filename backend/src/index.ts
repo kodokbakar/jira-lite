@@ -9,6 +9,8 @@ import projectRoutes from "./routes/projects";
 import taskRoutes from "./routes/tasks";
 import commentRoutes from "./routes/comments";
 
+import graphqlPlugin from "./graphql/plugin";
+
 const app = Fastify({ logger: true });
 
 async function start() {
@@ -24,6 +26,7 @@ async function start() {
   app.register(taskRoutes, { prefix: "/tasks" });
   app.register(commentRoutes, { prefix: "/comments" });
 
+  await app.register(graphqlPlugin);
   await app.listen({ port: Number(process.env.PORT) || 3000, host: "0.0.0.0" });
 }
 start().catch((e) => { app.log.error(e); process.exit(1); });
