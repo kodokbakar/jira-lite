@@ -1,7 +1,7 @@
 import fastify, { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { createYoga } from "graphql-yoga";
 import { schema } from "./schema";
-import { create } from "domain";
+import { createLoaders } from "./loaders";
 
 export default async function graphqlPlugin(app: FastifyInstance) {
     app.addContentTypeParser('multipart/form-data', {}, (req, payload, done) => done(null));
@@ -16,7 +16,8 @@ export default async function graphqlPlugin(app: FastifyInstance) {
             try {
                 user = await (req as any).jwtVerify();
             } catch (_) {}
-            return { prisma, user, req, reply };
+            const loaders = createLoaders(prisma);
+            return { prisma, user, req, reply, loaders, app };
         },
     });
 

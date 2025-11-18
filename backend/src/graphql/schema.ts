@@ -1,12 +1,17 @@
 import { createSchema } from "graphql-yoga";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { PrismaClient } from "@prisma/client";
+import type { Loaders } from "./loaders";
+import { GraphQLError } from "graphql";
+import { ensureMember } from "./guards";
 
 export type GQLContext = {
     prisma: PrismaClient;
     user: { userId: string; email: string } | null;
     req: FastifyRequest;
     reply: FastifyReply;
+    loaders: Loaders;
+    app: FastifyInstance;
 };
 
 export const schema = createSchema({
@@ -17,7 +22,7 @@ export const schema = createSchema({
     
     type CommentConnection { items: [Comment!]!, total: Int! }
     type Task {
-        id: ID!, name: String!
+        id: ID!
         title: String!
         status: TaskStatus!
         assignee: User
@@ -27,7 +32,7 @@ export const schema = createSchema({
     
     type Project {
         id: ID!, name: String!
-        description: String!
+        description: String
         members: [User!]!
         tasks(limit: Int = 20, offset: Int = 0): TaskConnection!
     }
@@ -39,11 +44,27 @@ export const schema = createSchema({
     `,
     resolvers: {
         Query: {
-            project: async (_: any, { id }: { id: string }, ctx: GQLContext) => {
-                return ctx.prisma.project.findUnique({ where: { id } });
+            project: async (_p, { id }, ctx) => {
+                const proj = await ctx.prisma.project.findUnique({ where: { id } });
+                if (!proj) return null;
+                try { await ensureMember((ctx.reply as any).server, ctx.user?.userId, proj.id); }
+                catch (e:any) {
+                    if (e.message === "UNAUTHENTICATED") throw new GraphQLError("Unauthenticated", { extensions:{ code:"UNAUTHENTICATED" }});
+                    if (e.message === "FORBIDDEN") throw new GraphQLError('Forbidden', { extensions:{ code:"FORBIDDEN" }});
+                    throw e;
+                }
+                return proj;
             },
             task: async (_: any, { id }: { id: string }, ctx: GQLContext) => {
-                return ctx.prisma.task.findUnique({ where: { id } });
+                const t = await ctx.prisma.task.findUnique({ where: { id }, select: { id: true, projectId: true, title:true, status: true, assigneeId: true }});
+                if (!t) return null;
+                try { await ensureMember((ctx.reply as any).server, ctx.user?.userId, t.projectId); }
+                catch (e:any) {
+                    if (e.message === "UNAUTHENTICATED") throw new GraphQLError("Unauthenticated", { extensions:{ code: 'UNAUTHENTICATED' }});
+                    if (e.message === "FORBIDDEN") throw new GraphQLError('Forbidden', { extensions:{ code: 'FORBIDDEN' }});
+                    throw e;
+                }
+                return t;
             },
         },
         
@@ -72,9 +93,9 @@ export const schema = createSchema({
         },
 
         Task: {
-            assignee: (parent: any, _args: any, ctx: GQLContext) => {
+            assignee: async (parent: any, _args: any, ctx: GQLContext) => {
                 if (!parent.assigneeId) return null;
-                return ctx.prisma.user.findUnique({ where: { id: parent.assigneeId } });
+                return ctx.loaders.userById.load(parent.assigneeId);
             },
             comments: async (parent: any, args: { limit?: number; offset?: number }, ctx: GQLContext) => {
                 const limit = Math.min(Math.max(args.limit ?? 20, 1), 100);
